@@ -1,0 +1,43 @@
+# Unity / 团结引擎 需要忽略的临时目录
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+[Mm]emoryCaptures/
+
+# 自动生成的工程文件（编辑器会重新生成）
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.vs/
+.vscode/
+.idea/
+.consulo/
+
+# 打包产物
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# 系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 崩溃报告
+crashlytics-build.properties
+sysinfo.txt
+*.stackdump
