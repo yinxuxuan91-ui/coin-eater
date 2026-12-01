@@ -21,6 +21,13 @@ public class GameManager : MonoBehaviour
     public float spawnMaxRadius = 7f;     // 最远多远
     public float spawnYLimit = 4f;        // 上下最多到哪（相机可视范围是 ±5）
 
+    [Header("音效（留空会自动从 Resources/Audio 加载）")]
+    public AudioClip coinSound;
+    public AudioClip waveSound;
+    public AudioClip winSound;
+    public AudioClip loseSound;
+
+    private AudioSource audioSource;
     private int score = 0;
     private int currentWave = 0;          // 当前第几波，0 = 还没开始
     private int coinsLeftInWave = 0;      // 本波还剩几个金币
@@ -32,6 +39,7 @@ public class GameManager : MonoBehaviour
         Instance = this;
         AutoBindTexts();
         FindCoinTemplate();
+        SetupAudio();
     }
 
     void Start()
@@ -84,6 +92,37 @@ public class GameManager : MonoBehaviour
     }
 
     // ---------------------------------------------------------------
+    // 音效
+    // ---------------------------------------------------------------
+    void SetupAudio()
+    {
+        audioSource = GetComponent<AudioSource>();
+        if (audioSource == null)
+        {
+            audioSource = gameObject.AddComponent<AudioSource>();
+        }
+        audioSource.playOnAwake = false;
+        audioSource.spatialBlend = 0f;   // 纯 2D 音效，不做空间衰减
+
+        // 没手动拖音频的话，从 Assets/Resources/Audio 里按文件名加载
+        if (coinSound == null) coinSound = Resources.Load<AudioClip>("Audio/coin");
+        if (waveSound == null) waveSound = Resources.Load<AudioClip>("Audio/wave");
+        if (winSound == null) winSound = Resources.Load<AudioClip>("Audio/win");
+        if (loseSound == null) loseSound = Resources.Load<AudioClip>("Audio/lose");
+
+        Debug.Log("音效加载 → coin:" + (coinSound != null) + " wave:" + (waveSound != null) +
+                  " win:" + (winSound != null) + " lose:" + (loseSound != null));
+    }
+
+    void PlaySound(AudioClip clip, float volume)
+    {
+        if (audioSource != null && clip != null)
+        {
+            audioSource.PlayOneShot(clip, volume);
+        }
+    }
+
+    // ---------------------------------------------------------------
     // 波次
     // ---------------------------------------------------------------
     void StartWave(int wave)
@@ -104,6 +143,7 @@ public class GameManager : MonoBehaviour
         }
 
         Debug.Log("第 " + wave + " 波开始，金币 " + count + " 个");
+        PlaySound(waveSound, 0.5f);
         UpdateScoreText();
         UpdateTimerText();
     }
@@ -138,6 +178,7 @@ public class GameManager : MonoBehaviour
 
         score++;
         coinsLeftInWave--;
+        PlaySound(coinSound, 0.8f);
         UpdateScoreText();
         Debug.Log("吃到金币，分数 " + score + "，本波还剩 " + coinsLeftInWave);
 
@@ -175,6 +216,7 @@ public class GameManager : MonoBehaviour
     {
         finished = true;
         Debug.Log("三波全清，通关！最终分数：" + score);
+        PlaySound(winSound, 0.9f);
         if (timerText != null)
         {
             timerText.text = "三波全清！\n按 R 再来一局";
@@ -186,6 +228,7 @@ public class GameManager : MonoBehaviour
     {
         finished = true;
         Debug.Log("时间到！最终分数：" + score);
+        PlaySound(loseSound, 0.9f);
         if (timerText != null)
         {
             timerText.text = "时间到！\n按 R 重来";
