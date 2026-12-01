@@ -2,39 +2,43 @@ using UnityEngine;
 using UnityEngine.UI;                    // 用 UI 的 Text 必须加这一行
 using UnityEngine.SceneManagement;       // 重开场景要用这一行
 
-// 记分员 + 计时器 + 胜负判定：挂在空物体 GameManager 上。
+// 记分员 + 计时器 + 波次 + 胜负判定：挂在空物体 GameManager 上。
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;   // 全局唯一入口
 
-    [Tooltip("左上角分数文字。留空会自己找名字里带 score 的 Text")]
+    [Header("界面文字（留空会自动找）")]
     public Text scoreText;
-
-    [Tooltip("右上角计时文字。留空会自己找名字里带 timer 的 Text")]
     public Text timerText;
 
-    [Tooltip("倒计时总秒数")]
-    public float timeLeft = 30f;
+    [Header("关卡设置")]
+    public int totalWaves = 3;            // 一共几波
+    public float timeLeft = 45f;          // 总时间
+    public float timeBonusPerWave = 10f;  // 每清完一波奖励几秒
+
+    [Header("金币生成范围")]
+    public float spawnMinRadius = 2.5f;   // 离玩家最近多远
+    public float spawnMaxRadius = 7f;     // 最远多远
+    public float spawnYLimit = 4f;        // 上下最多到哪（相机可视范围是 ±5）
 
     private int score = 0;
-    private int totalCoins = 0;           // 本局一共有几个金币
-    private int collected = 0;            // 已经吃了几个
-    private bool finished = false;        // 已经结束（赢了或输了）
+    private int currentWave = 0;          // 当前第几波，0 = 还没开始
+    private int coinsLeftInWave = 0;      // 本波还剩几个金币
+    private bool finished = false;
+    private GameObject coinTemplate;      // 场景里那个"模板金币"
 
     void Awake()
     {
         Instance = this;
         AutoBindTexts();
-
-        // 开局数一遍场景里有多少个金币
-        totalCoins = FindObjectsOfType<Coin>().Length;
-        Debug.Log("本局金币总数：" + totalCoins);
+        FindCoinTemplate();
     }
 
     void Start()
     {
         UpdateScoreText();
         UpdateTimerText();
+        StartWave(1);
     }
 
     void Update()
@@ -61,7 +65,70 @@ public class GameManager : MonoBehaviour
         UpdateTimerText();
     }
 
-    // 金币调用这个：吃到一个金币
+    // ---------------------------------------------------------------
+    // 金币模板
+    // ---------------------------------------------------------------
+    void FindCoinTemplate()
+    {
+        Coin found = FindObjectOfType<Coin>();
+        if (found != null)
+        {
+            coinTemplate = found.gameObject;
+            coinTemplate.SetActive(false);   // 它只当模板用，不参与游戏
+            Debug.Log("找到金币模板：" + coinTemplate.name);
+        }
+        else
+        {
+            Debug.LogWarning("场景里找不到 Coin 物体，无法生成金币！");
+        }
+    }
+
+    // ---------------------------------------------------------------
+    // 波次
+    // ---------------------------------------------------------------
+    void StartWave(int wave)
+    {
+        if (coinTemplate == null)
+        {
+            return;
+        }
+
+        currentWave = wave;
+        int count = 2 + wave;            // 第1波 3 个、第2波 4 个、第3波 5 个
+        coinsLeftInWave = count;
+
+        for (int i = 0; i < count; i++)
+        {
+            GameObject clone = Instantiate(coinTemplate, RandomSpawnPosition(), Quaternion.identity);
+            clone.SetActive(true);   // 模板是关掉的，复制出来的克隆体默认也是关的，必须手动打开
+        }
+
+        Debug.Log("第 " + wave + " 波开始，金币 " + count + " 个");
+        UpdateScoreText();
+        UpdateTimerText();
+    }
+
+    // 在玩家周围随机取一个点（压扁成椭圆，适配宽屏）
+    Vector3 RandomSpawnPosition()
+    {
+        for (int attempt = 0; attempt < 20; attempt++)
+        {
+            float angle = Random.Range(0f, Mathf.PI * 2f);
+            float radius = Random.Range(spawnMinRadius, spawnMaxRadius);
+            float x = Mathf.Cos(angle) * radius;
+            float y = Mathf.Sin(angle) * radius * 0.7f;
+
+            if (Mathf.Abs(y) <= spawnYLimit)
+            {
+                return new Vector3(x, y, 0f);
+            }
+        }
+        return new Vector3(Random.Range(-4f, 4f), 0f, 0f);
+    }
+
+    // ---------------------------------------------------------------
+    // 金币调用这个
+    // ---------------------------------------------------------------
     public void CollectCoin()
     {
         if (finished)
@@ -69,25 +136,48 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        collected++;
-        score += 1;
+        score++;
+        coinsLeftInWave--;
         UpdateScoreText();
-        Debug.Log("吃到金币 " + collected + " / " + totalCoins + "，当前分数：" + score);
+        Debug.Log("吃到金币，分数 " + score + "，本波还剩 " + coinsLeftInWave);
 
-        // 全吃光了就赢
-        if (collected >= totalCoins)
+        if (coinsLeftInWave > 0)
+        {
+            return;
+        }
+
+        // 本波清完了
+        if (currentWave < totalWaves)
+        {
+            timeLeft += timeBonusPerWave;
+            Debug.Log("第 " + currentWave + " 波清完！加时 " + timeBonusPerWave + " 秒，1 秒后下一波");
+            Invoke(nameof(NextWave), 1f);    // 停 1 秒再刷下一波，给玩家喘口气
+        }
+        else
         {
             Win();
         }
     }
 
+    void NextWave()
+    {
+        if (finished)
+        {
+            return;
+        }
+        StartWave(currentWave + 1);
+    }
+
+    // ---------------------------------------------------------------
+    // 结束
+    // ---------------------------------------------------------------
     void Win()
     {
         finished = true;
-        Debug.Log("全部吃光，通关！");
+        Debug.Log("三波全清，通关！最终分数：" + score);
         if (timerText != null)
         {
-            timerText.text = "全部吃光！\n按 R 再来一局";
+            timerText.text = "三波全清！\n按 R 再来一局";
         }
         FreezePlayer();
     }
@@ -103,7 +193,6 @@ public class GameManager : MonoBehaviour
         FreezePlayer();
     }
 
-    // 冻结玩家，让他不能再动
     void FreezePlayer()
     {
         PlayerMove player = FindObjectOfType<PlayerMove>();
@@ -115,15 +204,17 @@ public class GameManager : MonoBehaviour
 
     void RestartGame()
     {
-        // 重新加载当前场景，一切回到初始状态
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
+    // ---------------------------------------------------------------
+    // 界面
+    // ---------------------------------------------------------------
     void UpdateScoreText()
     {
         if (scoreText != null)
         {
-            scoreText.text = "分数：" + score;
+            scoreText.text = "分数：" + score + "　第 " + currentWave + "/" + totalWaves + " 波";
         }
     }
 
@@ -156,8 +247,5 @@ public class GameManager : MonoBehaviour
                 timerText = t;
             }
         }
-
-        Debug.Log("自动绑定 → 分数文字：" + (scoreText != null ? scoreText.name : "没找到") +
-                  " ／ 计时文字：" + (timerText != null ? timerText.name : "没找到"));
     }
 }
