@@ -30,8 +30,8 @@
 
 **方式一：下载打包版**
 
-在 [Releases](../../releases) 页面下载 `CoinGame-win64.zip`，解压后双击 `CoinGame.exe`。
-（整个文件夹一起解压，`.exe` 不能单独拎出来运行）
+到 [Releases](../../releases) 页面下载 `CoinGame-win64.zip`，解压后双击 `CoinGame.exe`。
+（整个文件夹一起解压，`.exe` 不能单独拎出来运行。Releases 还没传的话，用方式二或方式三）
 
 **方式二：用编辑器打开源码**
 
