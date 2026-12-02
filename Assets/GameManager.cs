@@ -33,6 +33,7 @@ public class GameManager : MonoBehaviour
     private int coinsLeftInWave = 0;      // 本波还剩几个金币
     private bool finished = false;
     private GameObject coinTemplate;      // 场景里那个"模板金币"
+    private int lastShownSecond = -1;     // 上一次显示过的秒数，用来避免每帧重拼字符串
 
     void Awake()
     {
@@ -263,10 +264,23 @@ public class GameManager : MonoBehaviour
 
     void UpdateTimerText()
     {
-        if (timerText != null)
+        if (timerText == null)
         {
-            timerText.text = "时间：" + Mathf.CeilToInt(timeLeft);
+            return;
         }
+
+        int shown = Mathf.CeilToInt(timeLeft);
+
+        // 显示的秒数没变就直接返回。
+        // 下面那句 "时间：" + shown 每次执行都会新建一个字符串对象，
+        // 每帧都拼的话一秒 60 个，全靠 GC 回收，手机上会掉帧。
+        if (shown == lastShownSecond)
+        {
+            return;
+        }
+
+        lastShownSecond = shown;
+        timerText.text = "时间：" + shown;
     }
 
     // 没手动拖的话，按名字自动找文字
