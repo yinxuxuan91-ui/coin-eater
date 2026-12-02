@@ -12,6 +12,7 @@ public class WaveSystem : MonoBehaviour
     private GameObject coinTemplate;
     private int currentWave;
     private int coinsLeftInWave;
+    private bool waveFinished;          // 本波吃完的标记，留到 LateUpdate 再处理
 
     public void Configure(int waves, float minRadius, float maxRadius, float yLimit, float delay)
     {
@@ -85,6 +86,27 @@ public class WaveSystem : MonoBehaviour
             return;
         }
 
+        // ★ 这里只做标记，不立刻处理本波结束。
+        //   原因：CoinCollected 还有别的订阅者（ScoreSystem 要加分），
+        //   C# 的 event 是按订阅顺序依次调用的，如果在这里直接判定通关，
+        //   最后一块金币的分数还没加上去，通关日志就会少 1 分。
+        //   留到 LateUpdate 处理，就能保证所有订阅者都跑完了。
+        waveFinished = true;
+    }
+
+    void LateUpdate()
+    {
+        if (!waveFinished)
+        {
+            return;
+        }
+
+        waveFinished = false;
+        FinishWave();
+    }
+
+    void FinishWave()
+    {
         if (currentWave < totalWaves)
         {
             GameEvents.RaiseWaveCleared();
